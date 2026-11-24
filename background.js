@@ -5,6 +5,10 @@ const ALARM_NAME = 'tokenRefresh';
 const DEFAULT_REFRESH_INTERVAL = 60;
 const MIN_REFRESH_INTERVAL = 1;
 const MAX_REFRESH_INTERVAL = 1440;
+// Índice da conta no seletor de contas do Google (authuser). 0 = conta padrão.
+const DEFAULT_AUTH_USER = 0;
+const MIN_AUTH_USER = 0;
+const MAX_AUTH_USER = 8;
 const REQUEST_TIMEOUT_MS = 30000;
 const RETRY_DELAYS_MS = [1500, 4000];
 
@@ -234,6 +238,14 @@ function normalizeRefreshInterval(value) {
     return interval;
 }
 
+function normalizeAuthUser(value) {
+    const authUser = Number.parseInt(value, 10);
+    if (!Number.isInteger(authUser) || authUser < MIN_AUTH_USER || authUser > MAX_AUTH_USER) {
+        return DEFAULT_AUTH_USER;
+    }
+    return authUser;
+}
+
 function normalizeApiUrl(value) {
     let url;
     try {
@@ -285,6 +297,14 @@ function validateConfig(config) {
     ) {
         throw new Error(`刷新间隔必须在 ${MIN_REFRESH_INTERVAL}-${MAX_REFRESH_INTERVAL} 分钟之间`);
     }
+    const authUser = Number.parseInt(config && config.authUser, 10);
+    if (
+        !Number.isInteger(authUser)
+        || authUser < MIN_AUTH_USER
+        || authUser > MAX_AUTH_USER
+    ) {
+        throw new Error(`authuser必须在 ${MIN_AUTH_USER}-${MAX_AUTH_USER} 之间`);
+    }
     const apiUrl = normalizeApiUrl(config && config.apiUrl);
     const requiredApprovalOrigin = insecureRemoteOrigin(apiUrl);
     const insecureHttpOrigin = String(config && config.insecureHttpOrigin || '').trim();
@@ -296,6 +316,7 @@ function validateConfig(config) {
         connectionToken,
         loginAccount: normalizeEmail(config && config.loginAccount),
         refreshInterval,
+        authUser,
         insecureHttpOrigin: requiredApprovalOrigin
     };
 }
@@ -316,7 +337,7 @@ async function migrateLegacyConfig() {
 async function getConfig() {
     await migrateLegacyConfig();
     const [synced, local] = await Promise.all([
-        chrome.storage.sync.get(['apiUrl', 'loginAccount', 'refreshInterval']),
+        chrome.storage.sync.get(['apiUrl', 'loginAccount', 'refreshInterval', 'authUser']),
         chrome.storage.local.get(['connectionToken', 'insecureHttpOrigin'])
     ]);
     return {
@@ -324,6 +345,7 @@ async function getConfig() {
         connectionToken: local.connectionToken || '',
         loginAccount: synced.loginAccount || '',
         refreshInterval: normalizeRefreshInterval(synced.refreshInterval),
+        authUser: normalizeAuthUser(synced.authUser),
         insecureHttpOrigin: local.insecureHttpOrigin || ''
     };
 }
@@ -334,7 +356,8 @@ async function saveConfig(input) {
         chrome.storage.sync.set({
             apiUrl: config.apiUrl,
             loginAccount: config.loginAccount,
-            refreshInterval: config.refreshInterval
+            refreshInterval: config.refreshInterval,
+            authUser: config.authUser
         }),
         chrome.storage.local.set({
             connectionToken: config.connectionToken,
@@ -615,9 +638,14 @@ async function extractAndSendToken() {
         await Logger.info('配置已加载', { apiUrl: config.apiUrl });
 
         // 1. 打开新版Flow页面（在后台），让浏览器刷新当前登录态
-        await Logger.info('正在打开Google Flow页面...');
+        // authuser > 0: abre com ?authuser=N para o Flow carregar a conta N
+        // do perfil (o jar de cookies é compartilhado; a conta se escolhe por URL).
+        const syncUrl = config.authUser > 0
+            ? `${FLOW_URL}?authuser=${config.authUser}`
+            : FLOW_URL;
+        await Logger.info('正在打开Google Flow页面...', { authUser: config.authUser });
         tab = await chrome.tabs.create({
-            url: FLOW_URL,
+            url: syncUrl,
             active: false
         });
 
@@ -715,7 +743,8 @@ async function extractAndSendToken() {
 
         const payload = {
             google_cookies: googleCookies,
-            protocol_mode: 'protocol'
+            protocol_mode: 'protocol',
+            authuser: config.authUser
         };
         payload.login_account = String(config.loginAccount).trim();
 

@@ -172,6 +172,12 @@
     </div>
 
     <div class="form-group">
+        <label for="authUser">Conta Google (authuser)</label>
+        <input type="number" id="authUser" value="0" min="0" max="8">
+        <div class="hint">Índice da conta no seletor de contas do Google: 0 = primeira conta (padrão), 1 = segunda, e assim por diante. Os cookies são os mesmos para todas as contas do perfil; este índice diz ao servidor qual conta usar.</div>
+    </div>
+
+    <div class="form-group">
         <label for="refreshInterval">刷新间隔（分钟）</label>
         <input type="number" id="refreshInterval" value="60" min="1" max="1440">
         <div class="hint">建议设置为60分钟（1小时）</div>

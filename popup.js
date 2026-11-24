@@ -53,6 +53,10 @@ function getFormConfig() {
         document.getElementById('refreshInterval').value,
         10
     );
+    const authUser = Number.parseInt(
+        document.getElementById('authUser').value,
+        10
+    );
 
     if (!connectionToken) {
         throw new Error('请输入连接Token');
@@ -63,8 +67,11 @@ function getFormConfig() {
     if (!Number.isInteger(refreshInterval) || refreshInterval < 1 || refreshInterval > 1440) {
         throw new Error('刷新间隔必须在1-1440分钟之间');
     }
+    if (!Number.isInteger(authUser) || authUser < 0 || authUser > 8) {
+        throw new Error('authuser deve ser um número inteiro entre 0 e 8');
+    }
 
-    return { apiUrl, connectionToken, loginAccount, refreshInterval };
+    return { apiUrl, connectionToken, loginAccount, refreshInterval, authUser };
 }
 
 function setBusy(busy) {
@@ -114,6 +121,9 @@ async function saveCurrentConfig() {
     }
     document.getElementById('apiUrl').value = response.config.apiUrl;
     document.getElementById('loginAccount').value = response.config.loginAccount;
+    document.getElementById('authUser').value = Number.isInteger(response.config.authUser)
+        ? response.config.authUser
+        : 0;
     return response.config;
 }
 
@@ -126,6 +136,9 @@ async function loadConfig() {
     document.getElementById('apiUrl').value = config.apiUrl || '';
     document.getElementById('connectionToken').value = config.connectionToken || '';
     document.getElementById('loginAccount').value = config.loginAccount || '';
+    document.getElementById('authUser').value = Number.isInteger(config.authUser)
+        ? config.authUser
+        : 0;
     document.getElementById('refreshInterval').value = config.refreshInterval || 60;
     approvedInsecureOrigin = response.config.insecureHttpOrigin || '';
     renderLastSync(response.lastSync);
