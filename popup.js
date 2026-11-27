@@ -88,17 +88,52 @@ function renderLastSync(lastSync) {
     }
     const date = new Date(lastSync.timestamp);
     const time = Number.isNaN(date.getTime()) ? 'horário desconhecido' : date.toLocaleString('pt-BR');
-    state.textContent = `${lastSync.success ? 'Última sincronização: sucesso' : 'Última sincronização: falha'} · ${time}\n${lastSync.message || ''}`.trim();
+    // Mensagens antigas podem estar em chinês (versão anterior): não exibir caracteres CJK.
+    const message = String(lastSync.message || '').replace(/[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+/g, '').trim();
+    const text = `${lastSync.success ? 'Última sincronização: sucesso' : 'Última sincronização: falha'} · ${time}`;
+    state.textContent = message ? `${text}\n${message}` : text;
     state.className = `sync-state ${lastSync.success ? 'success' : 'error'}`;
 }
 
+// A permissão é pedida pelo processo de fundo: pedir pelo popup faz o Chrome
+// fechar o popup no meio do teste e matar o fluxo.
 async function requestApiPermission(apiUrl) {
-    const url = new URL(apiUrl);
-    const originPattern = `${url.protocol}//${url.hostname}/*`;
-    const granted = await chrome.permissions.request({ origins: [originPattern] });
-    if (!granted) {
+    const response = await sendMessage({ action: 'requestApiPermission', apiUrl });
+    if (!response || !response.success) {
+        throw new Error(response && response.error || 'Falha ao pedir a permissão de acesso');
+    }
+    if (!response.granted) {
         throw new Error('É necessário autorizar o acesso ao endereço do servidor Flow2API');
     }
+}
+
+// Rascunho: o popup do Chrome fecha ao clicar fora e apaga o que não foi salvo.
+// Cada tecla digitada grava um rascunho local, restaurado ao reabrir.
+function getDraft() {
+    return {
+        apiUrl: document.getElementById('apiUrl').value,
+        connectionToken: document.getElementById('connectionToken').value,
+        loginAccount: document.getElementById('loginAccount').value,
+        authUser: document.getElementById('authUser').value,
+        refreshInterval: document.getElementById('refreshInterval').value
+    };
+}
+
+let draftTimer = null;
+function scheduleDraftSave() {
+    if (draftTimer) clearTimeout(draftTimer);
+    draftTimer = setTimeout(() => {
+        chrome.storage.local.set({ formDraft: getDraft() }).catch(() => {});
+    }, 300);
+}
+
+function applyDraft(draft) {
+    if (!draft) return;
+    if (draft.apiUrl !== undefined) document.getElementById('apiUrl').value = draft.apiUrl;
+    if (draft.connectionToken !== undefined) document.getElementById('connectionToken').value = draft.connectionToken;
+    if (draft.loginAccount !== undefined) document.getElementById('loginAccount').value = draft.loginAccount;
+    if (draft.authUser !== undefined) document.getElementById('authUser').value = draft.authUser;
+    if (draft.refreshInterval !== undefined) document.getElementById('refreshInterval').value = draft.refreshInterval;
 }
 
 async function saveCurrentConfig() {
@@ -114,7 +149,8 @@ async function saveCurrentConfig() {
     }
     approvedInsecureOrigin = insecureOrigin;
     config.insecureHttpOrigin = insecureOrigin;
-    await requestApiPermission(config.apiUrl);
+    // Salva ANTES de pedir a permissão: se o popup fechar durante o pedido,
+    // a configuração já está guardada e reaparece ao reabrir.
     const response = await sendMessage({ action: 'saveConfig', config });
     if (!response || !response.success) {
         throw new Error(response && response.error || 'Falha ao salvar a configuração');
@@ -124,6 +160,8 @@ async function saveCurrentConfig() {
     document.getElementById('authUser').value = Number.isInteger(response.config.authUser)
         ? response.config.authUser
         : 0;
+    await requestApiPermission(config.apiUrl);
+    await chrome.storage.local.remove('formDraft').catch(() => {});
     return response.config;
 }
 
@@ -141,6 +179,8 @@ async function loadConfig() {
         : 0;
     document.getElementById('refreshInterval').value = config.refreshInterval || 60;
     approvedInsecureOrigin = response.config.insecureHttpOrigin || '';
+    const draft = await chrome.storage.local.get('formDraft').catch(() => ({}));
+    applyDraft(draft && draft.formDraft);
     renderLastSync(response.lastSync);
 }
 
@@ -194,6 +234,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     document.getElementById('logsBtn').addEventListener('click', () => {
         window.location.href = 'logs.html';
+    });
+
+    document.getElementById('openTabBtn').addEventListener('click', () => {
+        chrome.tabs.create({ url: chrome.runtime.getURL('popup.html') });
+    });
+
+    ['apiUrl', 'connectionToken', 'loginAccount', 'authUser', 'refreshInterval'].forEach((id) => {
+        document.getElementById(id).addEventListener('input', scheduleDraftSave);
     });
 });
 

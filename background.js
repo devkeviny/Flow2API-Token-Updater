@@ -153,6 +153,19 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
             sendResponse({ success: false, error: error.message });
         });
         return true;
+    } else if (request.action === 'requestApiPermission') {
+        // Pedido feito pelo processo de fundo: pedir pelo popup faz o Chrome
+        // fechar o popup no meio do teste e matar o fluxo.
+        try {
+            const url = new URL(request.apiUrl);
+            const originPattern = `${url.protocol}//${url.hostname}/*`;
+            chrome.permissions.request({ origins: [originPattern] }, (granted) => {
+                sendResponse({ success: true, granted: !!granted });
+            });
+        } catch (error) {
+            sendResponse({ success: false, error: error.message });
+        }
+        return true;
     } else if (request.action === 'testNow') {
         runTokenSync().then((result) => {
             sendResponse(result);
