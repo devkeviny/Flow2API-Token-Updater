@@ -1,4 +1,4 @@
-// popup.js - Chrome扩展配置界面脚本
+// popup.js - Script da tela de configuração da extensão
 
 let statusTimer = null;
 let approvedInsecureOrigin = '';
@@ -20,13 +20,13 @@ function normalizeApiUrl(value) {
     try {
         url = new URL(String(value || '').trim());
     } catch (error) {
-        throw new Error('连接接口格式无效');
+        throw new Error('Formato da URL de conexão inválido');
     }
     if (!['http:', 'https:'].includes(url.protocol)) {
-        throw new Error('连接接口仅支持 HTTP 或 HTTPS');
+        throw new Error('A URL de conexão aceita somente HTTP ou HTTPS');
     }
     if (url.username || url.password) {
-        throw new Error('连接接口中不能包含用户名或密码');
+        throw new Error('A URL de conexão não pode conter usuário ou senha');
     }
     url.hash = '';
     url.search = '';
@@ -59,13 +59,13 @@ function getFormConfig() {
     );
 
     if (!connectionToken) {
-        throw new Error('请输入连接Token');
+        throw new Error('Informe o token de conexão');
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(loginAccount)) {
-        throw new Error('请输入有效的Google账号邮箱');
+        throw new Error('Informe um e-mail válido da conta Google');
     }
     if (!Number.isInteger(refreshInterval) || refreshInterval < 1 || refreshInterval > 1440) {
-        throw new Error('刷新间隔必须在1-1440分钟之间');
+        throw new Error('O intervalo de atualização deve ser de 1 a 1440 minutos');
     }
     if (!Number.isInteger(authUser) || authUser < 0 || authUser > 8) {
         throw new Error('authuser deve ser um número inteiro entre 0 e 8');
@@ -82,13 +82,13 @@ function setBusy(busy) {
 function renderLastSync(lastSync) {
     const state = document.getElementById('lastSync');
     if (!lastSync || !lastSync.timestamp) {
-        state.textContent = '尚未执行同步';
+        state.textContent = 'Nenhuma sincronização realizada ainda';
         state.className = 'sync-state';
         return;
     }
     const date = new Date(lastSync.timestamp);
-    const time = Number.isNaN(date.getTime()) ? '时间未知' : date.toLocaleString('zh-CN');
-    state.textContent = `${lastSync.success ? '最近同步成功' : '最近同步失败'} · ${time}\n${lastSync.message || ''}`.trim();
+    const time = Number.isNaN(date.getTime()) ? 'horário desconhecido' : date.toLocaleString('pt-BR');
+    state.textContent = `${lastSync.success ? 'Última sincronização: sucesso' : 'Última sincronização: falha'} · ${time}\n${lastSync.message || ''}`.trim();
     state.className = `sync-state ${lastSync.success ? 'success' : 'error'}`;
 }
 
@@ -97,7 +97,7 @@ async function requestApiPermission(apiUrl) {
     const originPattern = `${url.protocol}//${url.hostname}/*`;
     const granted = await chrome.permissions.request({ origins: [originPattern] });
     if (!granted) {
-        throw new Error('需要授权访问Flow2API服务地址');
+        throw new Error('É necessário autorizar o acesso ao endereço do servidor Flow2API');
     }
 }
 
@@ -106,10 +106,10 @@ async function saveCurrentConfig() {
     const insecureOrigin = insecureRemoteOrigin(config.apiUrl);
     if (insecureOrigin && approvedInsecureOrigin !== insecureOrigin) {
         const approved = confirm(
-            '该地址使用非本机 HTTP 连接，Google 登录 Cookie 和连接 Token 将以明文传输。建议先为 Flow2API 配置 HTTPS。\n\n确定仍要使用该地址吗？'
+            'Este endereço usa HTTP (não-local): o cookie de login do Google e o token de conexão serão transmitidos sem criptografia. Recomendamos configurar HTTPS no Flow2API antes.\n\nDeseja usar este endereço mesmo assim?'
         );
         if (!approved) {
-            throw new Error('已取消保存，请改用HTTPS地址');
+            throw new Error('Salvamento cancelado. Use um endereço HTTPS.');
         }
     }
     approvedInsecureOrigin = insecureOrigin;
@@ -117,7 +117,7 @@ async function saveCurrentConfig() {
     await requestApiPermission(config.apiUrl);
     const response = await sendMessage({ action: 'saveConfig', config });
     if (!response || !response.success) {
-        throw new Error(response && response.error || '配置保存失败');
+        throw new Error(response && response.error || 'Falha ao salvar a configuração');
     }
     document.getElementById('apiUrl').value = response.config.apiUrl;
     document.getElementById('loginAccount').value = response.config.loginAccount;
@@ -130,7 +130,7 @@ async function saveCurrentConfig() {
 async function loadConfig() {
     const response = await sendMessage({ action: 'getConfig' });
     if (!response || !response.success) {
-        throw new Error(response && response.error || '配置读取失败');
+        throw new Error(response && response.error || 'Falha ao ler a configuração');
     }
     const config = response.config || {};
     document.getElementById('apiUrl').value = config.apiUrl || '';
@@ -148,15 +148,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     try {
         await loadConfig();
     } catch (error) {
-        showStatus(`配置读取失败：${error.message}`, 'error', false);
+        showStatus(`Falha ao ler a configuração: ${error.message}`, 'error', false);
     }
 
     document.getElementById('saveBtn').addEventListener('click', async () => {
         setBusy(true);
-        showStatus('正在保存配置...', 'info', false);
+        showStatus('Salvando a configuração...', 'info', false);
         try {
             await saveCurrentConfig();
-            showStatus('配置保存成功', 'success');
+            showStatus('Configuração salva com sucesso', 'success');
         } catch (error) {
             showStatus(error.message, 'error', false);
         } finally {
@@ -166,22 +166,22 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     document.getElementById('testBtn').addEventListener('click', async () => {
         setBusy(true);
-        showStatus('正在保存配置并同步登录态...', 'info', false);
+        showStatus('Salvando a configuração e sincronizando o login...', 'info', false);
         try {
             await saveCurrentConfig();
             const response = await sendMessage({ action: 'testNow' });
             if (!response || !response.success) {
-                throw new Error(response && response.error || '同步失败');
+                throw new Error(response && response.error || 'Falha na sincronização');
             }
-            const actionText = response.action === 'added' ? '已添加账号' : '已更新账号';
-            showStatus(`同步成功：${actionText}\n${response.message || ''}`.trim(), 'success', false);
+            const actionText = response.action === 'added' ? 'Conta adicionada' : 'Conta atualizada';
+            showStatus(`Sincronização concluída: ${actionText}\n${response.message || ''}`.trim(), 'success', false);
             renderLastSync({
                 timestamp: new Date().toISOString(),
                 success: true,
                 message: response.message || actionText
             });
         } catch (error) {
-            showStatus(`同步失败：${error.message}`, 'error', false);
+            showStatus(`Falha na sincronização: ${error.message}`, 'error', false);
             renderLastSync({
                 timestamp: new Date().toISOString(),
                 success: false,

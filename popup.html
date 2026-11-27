@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -151,24 +151,24 @@
 </head>
 <body>
     <h1>🔄 Flow2API Token Updater</h1>
-    <div class="sync-state" id="lastSync">正在读取同步状态...</div>
+    <div class="sync-state" id="lastSync">Lendo o status da sincronização...</div>
 
     <div class="form-group">
-        <label for="apiUrl">连接接口</label>
+        <label for="apiUrl">URL de conexão</label>
         <input type="text" id="apiUrl" placeholder="http://127.0.0.1:8000/api/plugin/update-token">
-        <div class="hint">从Flow2API管理后台的"插件连接配置"中复制</div>
+        <div class="hint">Copie do painel do Flow2API, em "Configuração de conexão do plugin"</div>
     </div>
 
     <div class="form-group">
-        <label for="connectionToken">连接Token</label>
-        <input type="password" id="connectionToken" placeholder="输入连接Token" autocomplete="off">
-        <div class="hint">仅保存在当前浏览器，不会通过Chrome同步</div>
+        <label for="connectionToken">Token de conexão</label>
+        <input type="password" id="connectionToken" placeholder="Informe o token de conexão" autocomplete="off">
+        <div class="hint">Salvo somente neste navegador; não é sincronizado pelo Chrome</div>
     </div>
 
     <div class="form-group">
-        <label for="loginAccount">Google账号</label>
+        <label for="loginAccount">Conta Google</label>
         <input type="email" id="loginAccount" placeholder="name@example.com" required>
-        <div class="hint">用于稳定更新同一账号，避免Cookie变化后被识别为新账号</div>
+        <div class="hint">Para atualizar sempre a mesma conta e evitar que uma mudança de cookie seja interpretada como uma conta nova</div>
     </div>
 
     <div class="form-group">
@@ -178,18 +178,18 @@
     </div>
 
     <div class="form-group">
-        <label for="refreshInterval">刷新间隔（分钟）</label>
+        <label for="refreshInterval">Intervalo de atualização (minutos)</label>
         <input type="number" id="refreshInterval" value="60" min="1" max="1440">
-        <div class="hint">建议设置为60分钟（1小时）</div>
+        <div class="hint">Recomendado: 60 minutos (1 hora)</div>
     </div>
 
     <div class="button-group">
-        <button class="btn-primary" id="saveBtn">保存配置</button>
-        <button class="btn-secondary" id="testBtn">立即测试</button>
+        <button class="btn-primary" id="saveBtn">Salvar configuração</button>
+        <button class="btn-secondary" id="testBtn">Testar agora</button>
     </div>
 
     <div class="button-group">
-        <button class="btn-secondary" id="logsBtn" style="width: 100%;">📋 查看日志</button>
+        <button class="btn-secondary" id="logsBtn" style="width: 100%;">📋 Ver registros</button>
     </div>
 
     <div class="status" id="status"></div>
@@ -197,11 +197,11 @@
     <div class="divider"></div>
 
     <div class="info-section">
-        <strong>📌 使用说明：</strong><br>
-        1. 在Flow2API管理后台获取连接接口和Token<br>
-        2. 填写配置并保存<br>
-        3. 填写当前Flow账号邮箱，确保持续更新同一账号<br>
-        4. 插件将定时同步新版Flow登录态到Flow2API系统
+        <strong>📌 Como usar:</strong><br>
+        1. No painel do Flow2API, copie a URL e o token de conexão<br>
+        2. Preencha a configuração e salve<br>
+        3. Informe o e-mail da conta do Flow para manter a atualização na mesma conta<br>
+        4. A extensão sincroniza periodicamente o login do Flow com o sistema Flow2API
     </div>
 
     <script src="popup.js"></script>

@@ -1,47 +1,47 @@
-# 使用说明
+# Instruções de uso
 
-需要配合 [Flow2api](https://github.com/TheSmallHanCat/flow2api) 服务使用。
+Precisa ser usado junto com o serviço [Flow2api](https://github.com/TheSmallHanCat/flow2api).
 
-## 一、 安装步骤
+## 1. Instalação
 
-1.  **打开扩展程序页面**
-    在 Chrome 浏览器地址栏输入并访问：
+1.  **Abrir a página de extensões**
+    Na barra de endereços do Chrome, acesse:
     `chrome://extensions/`
 
-2.  **开启开发者模式**
-    点击页面右上角的 **“开发者模式”** 开关。
-    ![开启开发者模式](image.png)
+2.  **Ativar o modo de desenvolvedor**
+    Clique no botão **"Modo de desenvolvedor"** no canto superior direito da página.
+    ![Ativar o modo de desenvolvedor](image.png)
 
-3.  **载入插件**
-    将解压后的插件目录直接 **拖拽** 到浏览器页面中，或点击“加载已解压的扩展程序”选择该目录。
-    ![安装插件](image-1.png)
+3.  **Carregar a extensão**
+    Arraste a pasta descompactada da extensão diretamente para a página do navegador, ou clique em "Carregar extensão sem compactação" e selecione a pasta.
+    ![Instalar a extensão](image-1.png)
 
-更新扩展文件后，请在 `chrome://extensions/` 或 `edge://extensions/` 中点击该扩展的“重新加载”。如浏览器提示新增 Google 访问权限，请允许后重新同步登录态。
+Após atualizar os arquivos da extensão, clique em "Recarregar" nela em `chrome://extensions/` ou `edge://extensions/`. Se o navegador pedir novas permissões de acesso ao Google, permita e sincronize o login novamente.
 
-## 二、 配置指南
+## 2. Guia de configuração
 
-1.  **设置接口与 Token**
-    点击插件图标，在弹出窗口中配置 **连接接口 (API URL)**、**连接 Token** 和当前 **Google 账号**。连接 Token 仅保存在本机浏览器中，不会通过 Chrome 同步。刷新时间默认 60 分钟。
-    ![配置界面](image-2.png)
+1.  **Configurar a URL e o token**
+    Clique no ícone da extensão e, na janela que abrir, configure a **URL de conexão (API URL)**, o **token de conexão** e a **conta Google** atual. O token de conexão fica salvo somente neste navegador e não é sincronizado pelo Chrome. O intervalo de atualização padrão é de 60 minutos.
+    ![Tela de configuração](image-2.png)
 
-2.  **获取配置信息**
-    如果您不知道如何填写，请登录 **Flow2api 后台** 查看相关的接口地址和访问密钥。
-    ![后台查看配置](image-3.png)
+2.  **Obter as informações de configuração**
+    Se não souber o que preencher, acesse o **painel do Flow2api** e veja o endereço da interface e a chave de acesso.
+    ![Ver a configuração no painel](image-3.png)
 
-3.  **多账号浏览器**
-    在插件中填写当前使用的 Flow 账号邮箱，确保 Cookie 更新后仍能准确更新同一个账号。同步前请确认当前浏览器配置中的 `https://flow.google.com/projects` 可以正常打开。插件会按浏览器访问 Flow 时实际携带的 Cookie 范围同步登录态，并保留 Cookie 的域名、路径和同名项。
+3.  **Navegador com várias contas**
+    Informe na extensão o e-mail da conta do Flow em uso, para que a atualização do cookie continue atingindo a mesma conta. Antes de sincronizar, confirme que `https://flow.google.com/projects` abre normalmente neste perfil do navegador. A extensão sincroniza o login com o alcance real dos cookies enviados pelo navegador ao acessar o Flow, preservando domínio, caminho e itens de mesmo nome.
 
-4.  **连接权限**
-    扩展需要 Google 域名的 HTTP 和 HTTPS 访问权限，以完整读取 Flow 登录 Cookie。HTTP 权限用于读取 `SID`、`HSID`、`APISID`、`SIDCC` 等未标记为 Secure 的 Cookie；Flow 页面仍通过 HTTPS 访问。
+4.  **Permissões de conexão**
+    A extensão precisa de permissão de acesso HTTP e HTTPS aos domínios do Google para ler por completo o cookie de login do Flow. A permissão HTTP serve para ler cookies sem a marca Secure, como `SID`, `HSID`, `APISID` e `SIDCC`; a página do Flow continua sendo acessada por HTTPS.
 
-    首次保存配置时，浏览器还会请求访问对应 Flow2API 服务地址。额外授权仅针对当前填写的服务地址，用于提交登录态。
+    Ao salvar a configuração pela primeira vez, o navegador também pedirá acesso ao endereço do servidor Flow2API informado. Essa autorização extra vale somente para o endereço preenchido e serve para enviar o login.
 
-    使用非本机 HTTP 地址时，扩展会提示 Google 登录 Cookie 和连接 Token 将通过明文网络传输。公网部署建议先配置 HTTPS；确认继续后，授权仅对当前填写的来源生效。
+    Ao usar um endereço HTTP não-local, a extensão avisa que o cookie de login do Google e o token de conexão serão transmitidos sem criptografia. Para implantações públicas, configure HTTPS antes; se confirmar, a autorização vale somente para a origem informada.
 
-## 三、 稳定性处理
+## 3. Estabilidade
 
-- 同一时间只执行一个同步任务，避免定时任务与手动测试重复提交。
-- 网络请求超时为 30 秒，遇到网络错误、限流或服务端临时错误时最多重试两次。
-- 日志最多保留 50 条，不记录连接 Token 或 Cookie 内容。
-- 弹窗和扩展图标会显示最近一次同步结果，便于及时发现登录态失效。
-- 仅上传浏览器访问 `flow.google.com/projects` 时实际匹配的 Cookie，不读取其他网站的 Cookie。
+- Somente uma sincronização é executada por vez, para evitar envios duplicados entre a tarefa agendada e o teste manual.
+- As requisições de rede têm tempo limite de 30 segundos; em caso de erro de rede, limitação ou erro temporário do servidor, há no máximo duas tentativas.
+- Os registros guardam no máximo 50 entradas e não registram o conteúdo do token de conexão nem dos cookies.
+- A janela da extensão e o ícone mostram o resultado da última sincronização, para perceber rapidamente quando o login expira.
+- Somente os cookies que o navegador realmente envia ao acessar `flow.google.com/projects` são enviados; nenhum cookie de outros sites é lido.

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Flow2API Token Updater (authuser)",
   "version": "1.4.0",
-  "description": "自动提取Google Flow登录Cookie并更新到Flow2API系统",
+  "description": "Extrai automaticamente o cookie de login do Google Flow e o atualiza no sistema Flow2API",
   "permissions": [
     "cookies",
     "alarms",

@@ -1,6 +1,6 @@
-// background.js - Chrome扩展后台脚本
+// background.js - Script de segundo plano da extensão do Chrome
 
-// 定时器名称
+// Nome do alarme
 const ALARM_NAME = 'tokenRefresh';
 const DEFAULT_REFRESH_INTERVAL = 60;
 const MIN_REFRESH_INTERVAL = 1;
@@ -27,7 +27,7 @@ const GOOGLE_ACCOUNT_COOKIE_NAMES = new Set([
 let activeSyncPromise = null;
 let logWriteQueue = Promise.resolve();
 
-// 日志系统
+// Sistema de registros
 const Logger = {
     log(level, message, details = null) {
         const timestamp = new Date().toISOString();
@@ -116,19 +116,19 @@ async function initializeExtension() {
 
 chrome.runtime.onInstalled.addListener(() => {
     initializeExtension().then(() => {
-        return Logger.info('扩展已初始化');
+        return Logger.info('Extensão inicializada');
     }).catch((error) => {
-        Logger.error('扩展初始化失败', { error: error.message });
+        Logger.error('Falha ao inicializar a extensão', { error: error.message });
     });
 });
 
 chrome.runtime.onStartup.addListener(() => {
     initializeExtension().catch((error) => {
-        Logger.error('扩展启动失败', { error: error.message });
+        Logger.error('Falha ao iniciar a extensão', { error: error.message });
     });
 });
 
-// 监听来自popup的消息
+// Escuta mensagens vindas do popup
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.action === 'getConfig') {
         Promise.all([
@@ -143,7 +143,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     } else if (request.action === 'saveConfig') {
         saveConfig(request.config).then(async (config) => {
             await setupAlarm();
-            await Logger.info('配置已保存，定时任务已更新', {
+            await Logger.info('Configuração salva. Tarefa agendada atualizada.', {
                 apiUrl: config.apiUrl,
                 loginAccount: config.loginAccount,
                 refreshInterval: config.refreshInterval
@@ -159,7 +159,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         }).catch((error) => {
             sendResponse({ success: false, error: error.message });
         });
-        return true; // 保持消息通道开启
+        return true; // Mantém o canal de mensagens aberto
     } else if (request.action === 'getLogs') {
         Logger.getLogs().then((logs) => {
             sendResponse({ success: true, logs });
@@ -177,16 +177,16 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     }
 });
 
-// 监听定时器触发
+// Escuta o disparo do alarme
 chrome.alarms.onAlarm.addListener(async (alarm) => {
     if (alarm.name === ALARM_NAME) {
-        await Logger.info('定时同步任务已触发');
+        await Logger.info('Tarefa de sincronização agendada disparada');
         const result = await runTokenSync();
 
-        // 发送通知
+        // Envia notificação
         if (result.success) {
-            const title = result.action === 'updated' ? '✅ Token已更新' : '✅ Token已添加';
-            const message = result.displayMessage || result.message || 'Token已成功同步到Flow2API';
+            const title = result.action === 'updated' ? '✅ Token atualizado' : '✅ Token adicionado';
+            const message = result.displayMessage || result.message || 'Token sincronizado com o Flow2API';
 
             chrome.notifications.create({
                 type: 'basic',
@@ -198,26 +198,26 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
             chrome.notifications.create({
                 type: 'basic',
                 iconUrl: 'icon48.png',
-                title: '❌ Token同步失败',
-                message: String(result.error || '未知错误').slice(0, 240)
+                title: '❌ Falha ao sincronizar o token',
+                message: String(result.error || 'Erro desconhecido').slice(0, 240)
             });
         }
     }
 });
 
-// 设置定时器
+// Configura o alarme
 async function setupAlarm() {
     await chrome.alarms.clear(ALARM_NAME);
     const config = await getConfig();
     if (!config.apiUrl || !config.connectionToken || !config.loginAccount) {
-        await Logger.info('配置尚未完成，暂未启动定时同步');
+        await Logger.info('Configuração incompleta. Sincronização agendada não iniciada.');
         return;
     }
     let validatedConfig;
     try {
         validatedConfig = validateConfig(config);
     } catch (error) {
-        await Logger.error('配置需要重新确认，暂未启动定时同步', {
+        await Logger.error('A configuração precisa ser confirmada novamente. Sincronização agendada não iniciada.', {
             error: error.message
         });
         return;
@@ -227,7 +227,7 @@ async function setupAlarm() {
         delayInMinutes: intervalMinutes,
         periodInMinutes: intervalMinutes
     });
-    await Logger.info(`定时同步间隔已设置为 ${intervalMinutes} 分钟`);
+    await Logger.info(`Intervalo de sincronização agendada definido para ${intervalMinutes} minutos`);
 }
 
 function normalizeRefreshInterval(value) {
@@ -251,13 +251,13 @@ function normalizeApiUrl(value) {
     try {
         url = new URL(String(value || '').trim());
     } catch (error) {
-        throw new Error('连接接口格式无效');
+        throw new Error('Formato da URL de conexão inválido');
     }
     if (!['http:', 'https:'].includes(url.protocol)) {
-        throw new Error('连接接口仅支持 HTTP 或 HTTPS');
+        throw new Error('A URL de conexão aceita somente HTTP ou HTTPS');
     }
     if (url.username || url.password) {
-        throw new Error('连接接口中不能包含用户名或密码');
+        throw new Error('A URL de conexão não pode conter usuário ou senha');
     }
     url.hash = '';
     url.search = '';
@@ -279,7 +279,7 @@ function insecureRemoteOrigin(value) {
 function normalizeEmail(value) {
     const email = String(value || '').trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
-        throw new Error('请输入有效的Google账号邮箱');
+        throw new Error('Informe um e-mail válido da conta Google');
     }
     return email;
 }
@@ -287,7 +287,7 @@ function normalizeEmail(value) {
 function validateConfig(config) {
     const connectionToken = String(config && config.connectionToken || '').trim();
     if (!connectionToken || connectionToken.length > 4096) {
-        throw new Error('连接Token无效');
+        throw new Error('Token de conexão inválido');
     }
     const refreshInterval = Number.parseInt(config && config.refreshInterval, 10);
     if (
@@ -295,7 +295,7 @@ function validateConfig(config) {
         || refreshInterval < MIN_REFRESH_INTERVAL
         || refreshInterval > MAX_REFRESH_INTERVAL
     ) {
-        throw new Error(`刷新间隔必须在 ${MIN_REFRESH_INTERVAL}-${MAX_REFRESH_INTERVAL} 分钟之间`);
+        throw new Error(`O intervalo de atualização deve ser de ${MIN_REFRESH_INTERVAL} a ${MAX_REFRESH_INTERVAL} minutos`);
     }
     const authUser = Number.parseInt(config && config.authUser, 10);
     if (
@@ -303,13 +303,13 @@ function validateConfig(config) {
         || authUser < MIN_AUTH_USER
         || authUser > MAX_AUTH_USER
     ) {
-        throw new Error(`authuser必须在 ${MIN_AUTH_USER}-${MAX_AUTH_USER} 之间`);
+        throw new Error(`O authuser deve estar entre ${MIN_AUTH_USER} e ${MAX_AUTH_USER}`);
     }
     const apiUrl = normalizeApiUrl(config && config.apiUrl);
     const requiredApprovalOrigin = insecureRemoteOrigin(apiUrl);
     const insecureHttpOrigin = String(config && config.insecureHttpOrigin || '').trim();
     if (requiredApprovalOrigin && insecureHttpOrigin !== requiredApprovalOrigin) {
-        throw new Error('非本机HTTP地址需要在扩展设置中重新确认');
+        throw new Error('Endereços HTTP não-locais precisam ser confirmados novamente nas configurações da extensão');
     }
     return {
         apiUrl,
@@ -452,7 +452,7 @@ function serializeCookieStorage(cookies) {
 
 async function collectRelevantCookies() {
     const cookies = await chrome.cookies.getAll({ url: FLOW_URL });
-    await Logger.info(`从Flow页面请求范围找到 ${cookies.length} 个Cookie`);
+    await Logger.info(`Encontrados ${cookies.length} cookies no alcance da página do Flow`);
     return deduplicateCookies(cookies);
 }
 
@@ -463,9 +463,9 @@ async function closeTemporaryTab(tab) {
 
     try {
         await chrome.tabs.remove(tab.id);
-        await Logger.info('标签页已关闭');
+        await Logger.info('A guia foi fechada');
     } catch (error) {
-        await Logger.info('临时标签页已不存在');
+        await Logger.info('A guia temporária não existe mais');
     }
 }
 
@@ -482,7 +482,7 @@ function parseServerErrorMessage(responseText) {
             return message.slice(0, 300);
         }
     } catch (error) {
-        // 非JSON响应直接使用截断后的文本
+        // Respostas que não são JSON usam o texto truncado diretamente
     }
 
     return raw.slice(0, 300);
@@ -528,14 +528,14 @@ async function sendTokenPayload(config, payload) {
                 try {
                     result = JSON.parse(responseText);
                 } catch (error) {
-                    throw requestError('服务器返回了无效的JSON响应');
+                    throw requestError('O servidor retornou uma resposta JSON inválida');
                 }
                 if (!result || typeof result !== 'object') {
-                    throw requestError('服务器返回格式无效');
+                    throw requestError('O servidor retornou um formato inválido');
                 }
                 if (result.success === false) {
                     throw requestError(
-                        String(result.error || result.message || '服务器拒绝了同步请求')
+                        String(result.error || result.message || 'O servidor recusou a solicitação de sincronização')
                     );
                 }
                 return result;
@@ -545,14 +545,14 @@ async function sendTokenPayload(config, payload) {
             if (!isRetryableStatus(response.status) || attempt >= RETRY_DELAYS_MS.length) {
                 throw requestError(
                     serverError
-                        ? `服务器错误 ${response.status}: ${serverError}`
-                        : `服务器错误: ${response.status}`
+                        ? `Erro do servidor ${response.status}: ${serverError}`
+                        : `Erro do servidor: ${response.status}`
                 );
             }
             lastError = new Error(serverError || `HTTP ${response.status}`);
         } catch (error) {
             lastError = error && error.name === 'AbortError'
-                ? new Error('连接Flow2API服务超时')
+                ? new Error('Tempo esgotado ao conectar ao servidor Flow2API')
                 : error;
             const retryableNetworkError = error && error.retryable !== false && (
                 error.name === 'AbortError'
@@ -565,14 +565,14 @@ async function sendTokenPayload(config, payload) {
         }
 
         const delay = RETRY_DELAYS_MS[attempt];
-        await Logger.info(`推送失败，将在 ${delay} 毫秒后重试`, {
+        await Logger.info(`Falha no envio. Tentando novamente em ${delay} ms`, {
             attempt: attempt + 1,
             error: lastError ? lastError.message : 'unknown'
         });
         await sleep(delay);
     }
 
-    throw lastError || new Error('Token推送失败');
+    throw lastError || new Error('Falha ao enviar o token');
 }
 
 function runTokenSync() {
@@ -584,7 +584,7 @@ function runTokenSync() {
             try {
                 await recordSyncResult(result);
             } catch (error) {
-                await Logger.error('同步状态保存失败', { error: error.message });
+                await Logger.error('Falha ao salvar o status da sincronização', { error: error.message });
             }
             return result;
         })
@@ -602,8 +602,8 @@ async function recordSyncResult(result) {
         action: String(result && result.action || ''),
         message: sanitizeLogDetails(String(
             success
-                ? result && result.message || '同步成功'
-                : result && result.error || '同步失败'
+                ? result && result.message || 'Sincronização concluída'
+                : result && result.error || 'Falha na sincronização'
         )).slice(0, 300)
     };
     await chrome.storage.local.set({ lastSync });
@@ -622,38 +622,38 @@ async function updateSyncBadge(lastSync) {
     await chrome.action.setBadgeBackgroundColor({ color: success ? '#137333' : '#c5221f' });
     await chrome.action.setBadgeText({ text: success ? '✓' : '!' });
     await chrome.action.setTitle({
-        title: success ? 'Flow2API：最近同步成功' : 'Flow2API：最近同步失败'
+        title: success ? 'Flow2API: última sincronização concluída' : 'Flow2API: última sincronização falhou'
     });
 }
 
-// 提取cookie并发送到服务器
+// Extrai o cookie e o envia ao servidor
 async function extractAndSendToken() {
     let tab = null;
 
     try {
-        await Logger.info('开始提取Token...');
+        await Logger.info('Iniciando a extração do token...');
 
         const config = validateConfig(await getConfig());
 
-        await Logger.info('配置已加载', { apiUrl: config.apiUrl });
+        await Logger.info('Configuração carregada', { apiUrl: config.apiUrl });
 
-        // 1. 打开新版Flow页面（在后台），让浏览器刷新当前登录态
+        // 1. Abre a página nova do Flow (em segundo plano) para o navegador renovar o login
         // authuser > 0: abre com ?authuser=N para o Flow carregar a conta N
         // do perfil (o jar de cookies é compartilhado; a conta se escolhe por URL).
         const syncUrl = config.authUser > 0
             ? `${FLOW_URL}?authuser=${config.authUser}`
             : FLOW_URL;
-        await Logger.info('正在打开Google Flow页面...', { authUser: config.authUser });
+        await Logger.info('Abrindo a página do Google Flow...', { authUser: config.authUser });
         tab = await chrome.tabs.create({
             url: syncUrl,
             active: false
         });
 
-        await Logger.info('页面已创建，等待加载...', { tabId: tab.id });
+        await Logger.info('Página criada. Aguardando o carregamento...', { tabId: tab.id });
 
         await waitForTabReady(tab.id);
 
-        await Logger.info('页面加载完成，等待JavaScript执行...');
+        await Logger.info('Página carregada. Aguardando a execução do JavaScript...');
 
         await sleep(5000);
 
@@ -669,16 +669,16 @@ async function extractAndSendToken() {
             tab = null;
             return {
                 success: false,
-                error: 'Google Flow未保持登录状态。请在当前浏览器配置中重新登录Flow后再试。'
+                error: 'O Google Flow não está com login ativo. Faça login no Flow neste navegador e tente novamente.'
             };
         }
 
-        await Logger.info('开始提取Cookies...');
+        await Logger.info('Iniciando a extração dos cookies...');
 
-        // 2. 提取新版Flow会话与Google账号Cookie
+        // 2. Extrai a sessão nova do Flow e o cookie da conta Google
         const uniqueCookies = await collectRelevantCookies();
 
-        await Logger.info(`总共找到 ${uniqueCookies.length} 个唯一Cookie`);
+        await Logger.info(`Total de ${uniqueCookies.length} cookies únicos encontrados`);
 
         const modernFlowCookie = uniqueCookies.find(cookie => (
             MODERN_FLOW_COOKIE_NAMES.has(cookie.name)
@@ -693,19 +693,19 @@ async function extractAndSendToken() {
         const googleCookies = googleAccountCookie ? serializeCookieStorage(uniqueCookies) : '';
 
         if (modernFlowCookie) {
-            await Logger.success('找到新版Flow Cookie', {
+            await Logger.success('Cookie novo do Flow encontrado', {
                 name: modernFlowCookie.name,
                 domain: modernFlowCookie.domain,
                 path: modernFlowCookie.path,
                 length: modernFlowCookie.value.length
             });
         }
-        // 关闭标签页
+        // Fecha a guia
         await closeTemporaryTab(tab);
         tab = null;
 
         if (!modernFlowCookie) {
-            await Logger.error('未找到Flow登录Cookie', {
+            await Logger.error('Cookie de login do Flow não encontrado', {
                 foundCookies: uniqueCookies.map(c => ({
                     name: c.name,
                     domain: c.domain
@@ -714,32 +714,32 @@ async function extractAndSendToken() {
 
             return {
                 success: false,
-                error: '未找到Flow登录Cookie。请先登录Google Flow，并确认首页或项目页可以正常打开。'
+                error: 'Cookie de login do Flow não encontrado. Faça login no Google Flow e confirme se a página inicial ou a de projetos abre normalmente.'
             };
         }
 
         if (!googleAccountCookie) {
-            await Logger.error('未找到Google账号Cookie', {
+            await Logger.error('Cookie da conta Google não encontrado', {
                 requiredNames: Array.from(GOOGLE_ACCOUNT_COOKIE_NAMES)
             });
             return {
                 success: false,
-                error: '已找到新版Flow会话，但未读取到Google账号Cookie。请重新登录Google后再试。'
+                error: 'Sessão nova do Flow encontrada, mas o cookie da conta Google não foi lido. Faça login no Google novamente e tente de novo.'
             };
         }
 
         if (!googleCookies) {
-            await Logger.error('Cookie序列化失败');
-            return { success: false, error: '未生成可同步的Cookie数据。' };
+            await Logger.error('Falha ao serializar o cookie');
+            return { success: false, error: 'Não foram gerados dados de cookie para sincronizar.' };
         }
 
-        await Logger.info('Flow Cookie提取成功', {
+        await Logger.info('Cookie do Flow extraído com sucesso', {
             mode: 'structured-cookie',
             cookieCount: uniqueCookies.length
         });
 
-        // 3. 发送到服务器
-        await Logger.info('正在发送到服务器...');
+        // 3. Envia ao servidor
+        await Logger.info('Enviando ao servidor...');
 
         const payload = {
             google_cookies: googleCookies,
@@ -750,32 +750,32 @@ async function extractAndSendToken() {
 
         const result = await sendTokenPayload(config, payload);
 
-        // 根据action显示不同的日志信息
+        // Exibe mensagens de registro diferentes conforme a ação
         if (result.action === 'updated') {
-            await Logger.success('✅ Token已更新到上游', {
-                action: '更新现有Token',
+            await Logger.success('✅ Token atualizado no servidor', {
+                action: 'Atualizar o token existente',
                 message: result.message
             });
         } else if (result.action === 'added') {
-            await Logger.success('✅ Token已添加到上游', {
-                action: '添加新Token',
+            await Logger.success('✅ Token adicionado no servidor', {
+                action: 'Adicionar um token novo',
                 message: result.message
             });
         } else {
-            await Logger.success('✅ Token已同步到上游', result);
+            await Logger.success('✅ Token sincronizado com o servidor', result);
         }
 
         return {
             success: true,
-            message: result.message || 'Token更新成功',
+            message: result.message || 'Token atualizado com sucesso',
             action: result.action,
             displayMessage: result.action === 'updated'
-                ? `✅ 成功更新到上游\n${result.message || 'Token更新成功'}`
-                : `✅ 成功添加到上游\n${result.message || 'Token同步成功'}`
+                ? `✅ Token atualizado no servidor\n${result.message || 'Token atualizado com sucesso'}`
+                : `✅ Token adicionado no servidor\n${result.message || 'Token sincronizado com sucesso'}`
         };
 
     } catch (error) {
-        await Logger.error('同步过程失败', { error: error.message });
+        await Logger.error('Falha durante a sincronização', { error: error.message });
 
         await closeTemporaryTab(tab);
 
